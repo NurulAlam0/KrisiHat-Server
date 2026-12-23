@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Router, type Request, type RequestHandler } from "express";
@@ -100,6 +100,61 @@ function publicOrigin(req: Request): string {
   return `http://localhost:${env.PORT}`;
 }
 
+interface CloudinaryConfig {
+  readonly cloudName: string;
+  readonly apiKey: string;
+  readonly apiSecret: string;
+}
+
+function getCloudinaryConfig(): CloudinaryConfig | null {
+  const cloudName = (process.env.CLOUDINARY_CLOUD_NAME ?? "").trim();
+  const apiKey = (process.env.CLOUDINARY_API_KEY ?? "").trim();
+  const apiSecret = (process.env.CLOUDINARY_API_SECRET ?? "").trim();
+  if (cloudName === "" || apiKey === "" || apiSecret === "") return null;
+  return { cloudName, apiKey, apiSecret };
+}
+
+async function uploadToCloudinary(
+  upload: ParsedUploadImage,
+  config: CloudinaryConfig,
+): Promise<string> {
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  const signature = createHash("sha1")
+    .update(`timestamp=${timestamp}${config.apiSecret}`)
+    .digest("hex");
+
+  const form = new FormData();
+  form.append(
+    "file",
+    new Blob([new Uint8Array(upload.bytes)], { type: upload.mimeType }),
+    `upload.${upload.extension}`,
+  );
+  form.append("timestamp", timestamp);
+  form.append("api_key", config.apiKey);
+  form.append("signature", signature);
+
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${encodeURIComponent(config.cloudName)}/image/upload`,
+    {
+      method: "POST",
+      body: form,
+    },
+  );
+
+  const body = await response.json() as { secure_url?: unknown; error?: unknown };
+  if (!response.ok) {
+    throw new AppError(502, "Image upload failed.", true, {
+      code: "IMAGE_UPLOAD_FAILED",
+    });
+  }
+  if (typeof body.secure_url !== "string" || body.secure_url === "") {
+    throw new AppError(502, "Image upload failed.", true, {
+      code: "IMAGE_UPLOAD_FAILED",
+    });
+  }
+  return body.secure_url;
+}
+
 export interface UploadRouterDependencies {
   readonly verifyToken?: RequestHandler;
   readonly uploadDir?: string;
@@ -123,14 +178,21 @@ export function createUploadRouter(dependencies: UploadRouterDependencies = {}):
           : {};
       const upload = parseUploadImage(body.dataUrl);
 
-      const filename = `img-${Date.now()}-${randomBytes(8).toString("hex")}.${upload.extension}`;
-      await mkdir(uploadDir, { recursive: true });
-      await writeFile(path.join(uploadDir, filename), upload.bytes, { flag: "wx" });
+      const cloudinary = getCloudinaryConfig();
+      let url: string;
+      if (cloudinary !== null) {
+        url = await uploadToCloudinary(upload, cloudinary);
+      } else {
+        const filename = `img-${Date.now()}-${randomBytes(8).toString("hex")}.${upload.extension}`;
+        await mkdir(uploadDir, { recursive: true });
+        await writeFile(path.join(uploadDir, filename), upload.bytes, { flag: "wx" });
+        url = `${publicOrigin(req)}/uploads/${filename}`;
+      }
 
       res.status(201).json({
         success: true,
         data: {
-          url: `${publicOrigin(req)}/uploads/${filename}`,
+          url,
           mimeType: upload.mimeType,
           bytes: upload.bytes.length,
         },

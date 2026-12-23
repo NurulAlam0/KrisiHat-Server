@@ -1,6 +1,6 @@
 import cors from "cors";
 import express, { type Express } from "express";
-import { getDatabaseState } from "./config/database";
+import { connectDatabase, getDatabaseState } from "./config/database";
 import { env } from "./config/env";
 import { errorHandler } from "./middlewares/errorHandler";
 import { notFound } from "./middlewares/notFound";
@@ -32,6 +32,19 @@ export function createApp(): Express {
 
   // Allow only the configured Client origin to call the API from a browser.
   app.use(cors({ origin: env.CLIENT_URL }));
+
+  // Vercel does not run src/server.ts, so establish the database connection
+  // for each serverless invocation before route handlers execute.
+  if (process.env.VERCEL) {
+    app.use(async (_req, _res, next) => {
+      try {
+        await connectDatabase();
+      } catch {
+        // Database failures must not prevent liveness or public route handling.
+      }
+      next();
+    });
+  }
 
   app.use("/api/payments/stripe/webhook", createStripeWebhookRouter());
 
