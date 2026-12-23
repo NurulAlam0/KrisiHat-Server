@@ -1,0 +1,49 @@
+{
+  "name": "krishihaat-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "KrishiHaat Express API server",
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "npm run clean && tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "db:indexes": "tsx src/scripts/initIndexes.ts",
+    "db:indexes:prod": "node dist/scripts/initIndexes.js",
+    "db:migrate:payments": "tsx src/scripts/migratePaymentIndexes.ts",
+    "db:migrate:payments:prod": "node dist/scripts/migratePaymentIndexes.js",
+    "db:backfill-batch-refs": "tsx src/scripts/backfillBatchRefs.ts",
+    "db:backfill-order-refs": "tsx src/scripts/backfillOrderRefs.ts",
+    "db:seed": "tsx src/scripts/seed-cli.ts",
+    "db:provision:dev": "tsx src/scripts/provision-dev-accounts.ts",
+    "db:seed:dry-run": "tsx src/scripts/seed-cli.ts --dry-run",
+    "test": "tsx --test tests/unit/*.test.ts",
+    "test:db": "tsx --test tests/integration/*.test.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "dependencies": {
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jose": "6.3.1",
+    "mongoose": "^9.13.6",
+    "stripe": "^23.4.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.8",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.76.0"
+  }
+}
