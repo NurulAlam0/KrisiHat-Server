@@ -1,4 +1,4 @@
-import { createRemoteJWKSet, type RemoteJWKSet } from "jose";
+import { createRemoteJWKSet } from "jose";
 import { env } from "./env";
 
 /**
@@ -58,7 +58,7 @@ export function parseAuthJwksUrl(url: string): URL {
 export function createAuthRemoteJwks(
   url: string = AUTH_JWKS_URL,
   options: AuthJwksOptions = {},
-): RemoteJWKSet {
+): ReturnType<typeof createRemoteJWKSet> {
   return createRemoteJWKSet(parseAuthJwksUrl(url), {
     timeoutDuration: options.timeoutDuration ?? DEFAULT_AUTH_JWKS_OPTIONS.timeoutDuration,
     cooldownDuration: options.cooldownDuration ?? DEFAULT_AUTH_JWKS_OPTIONS.cooldownDuration,
@@ -67,4 +67,4 @@ export function createAuthRemoteJwks(
 }
 
 /** Shared remote JWKS resolver for Express token verification. */
-export const authRemoteJwks: RemoteJWKSet = createAuthRemoteJwks();
+export const authRemoteJwks: ReturnType<typeof createRemoteJWKSet> = createAuthRemoteJwks();
